@@ -1,0 +1,23 @@
+{
+  "name": "@renegade/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "echo \"@renegade/core is a JIT source package (no build)\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo \"no lint\""
+  },
+  "dependencies": {
+    "@ai-sdk/mcp": "^1.0.50",
+    "@renegade/types": "workspace:*",
+    "ai": "^6.0.204",
+    "ai-sdk-ollama": "^3.8.7",
+    "gray-matter": "^4.0.3",
+    "ollama": "^0.6.3",
+    "zod": "^3.25.76"
+  }
+}

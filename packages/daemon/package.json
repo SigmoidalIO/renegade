@@ -1,0 +1,23 @@
+{
+  "name": "@renegade/daemon",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "build": "echo \"@renegade/daemon is bundled by apps/desktop (esbuild)\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo \"no lint\""
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.0.2",
+    "@renegade/core": "workspace:*",
+    "@renegade/types": "workspace:*",
+    "ai": "^6.0.204",
+    "fastify": "^5.2.1",
+    "zod": "^3.25.76"
+  }
+}

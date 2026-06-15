@@ -1,0 +1,227 @@
+@import 'tailwindcss';
+
+/* Tailwind v4 scans source files; the @renegade/ui package lives outside this
+   renderer root, so register it explicitly or its classes get tree-shaken. */
+@source '../../../../packages/ui/src/**/*.{ts,tsx}';
+
+/* Streamdown applies Tailwind utility classes (list-disc, headings, code, …) to
+   rendered markdown. Tailwind must scan its dist to generate them, or markdown
+   renders unstyled (no bullets/indent). styles.css alone is just animations. */
+@source '../../../../node_modules/streamdown/dist/*.js';
+
+@theme {
+  --font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Warm, Claude-like palette. */
+  --color-cream: #faf9f5;
+  --color-ink: #1f1d1a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle one-time fade+rise as each message appears. Applied at the message
+   container level (mounts once), so it can never re-fire mid-stream — unlike a
+   per-word animation, which re-runs when markdown blocks re-render. */
+@keyframes rg-fadein {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rg-msg-fade {
+  animation: rg-fadein 0.32s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-msg-fade {
+    animation: none;
+  }
+}
+
+/* Onboarding step transition — each step is keyed so it remounts and replays
+   this fade+rise as the user advances. */
+@keyframes rg-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rg-step-fade {
+  animation: rg-step-in 0.4s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-step-fade {
+    animation: none;
+  }
+}
+
+/* "Working…" indicator shown before the first token (Claude-style). */
+@keyframes rg-thinking {
+  0%,
+  70%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 0.9;
+    transform: translateY(-2px);
+  }
+}
+.rg-thinking-dot {
+  animation: rg-thinking 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-thinking-dot {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* The draggable title bar region for the hidden-inset traffic lights. */
+.app-drag {
+  -webkit-app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Prose styling for streamed assistant markdown. Tailwind's Preflight strips
+   default list/heading styles and Streamdown's utility classes don't restore
+   indentation, so we style the rendered elements explicitly. Scoped element
+   selectors (specificity 0,1,1) win over Streamdown's utility classes; we leave
+   `pre`/code blocks to Streamdown + Shiki. */
+.renegade-assistant > :first-child {
+  margin-top: 0;
+}
+.renegade-assistant > :last-child {
+  margin-bottom: 0;
+}
+.renegade-assistant p {
+  margin: 0.75em 0;
+}
+.renegade-assistant ul,
+.renegade-assistant ol {
+  margin: 0.75em 0;
+  padding-left: 1.6em;
+  /* Streamdown forces `list-inside` (marker in the content box, so wrapped
+     lines don't hang under the text). Override to outside for a clean gutter
+     marker + hanging indent. */
+  list-style-position: outside;
+}
+.renegade-assistant ul {
+  list-style-type: disc;
+}
+.renegade-assistant ol {
+  list-style-type: decimal;
+}
+.renegade-assistant li {
+  margin: 0.2em 0;
+  /* Streamdown puts `py-1` (0.25rem block padding) on every <li>; our margin
+     rules don't touch padding, so that was the real source of the big gaps. */
+  padding-block: 0;
+}
+/* Nested lists otherwise inherit the 0.75em ul/ol margin, pushing sub-bullet
+   groups far apart — tighten them to item spacing. */
+.renegade-assistant li > ul,
+.renegade-assistant li > ol {
+  margin: 0.2em 0;
+}
+/* Defensive: Streamdown already inlines a loose item's <p> (`[&>p]:inline`),
+   but zero any block <p> margin in case that changes. */
+.renegade-assistant li p {
+  margin: 0;
+}
+.renegade-assistant li::marker {
+  color: var(--color-stone-400, #a8a29e);
+}
+.renegade-assistant h1,
+.renegade-assistant h2,
+.renegade-assistant h3,
+.renegade-assistant h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.1em 0 0.5em;
+}
+.renegade-assistant h1 {
+  font-size: 1.55em;
+}
+.renegade-assistant h2 {
+  font-size: 1.3em;
+}
+.renegade-assistant h3 {
+  font-size: 1.13em;
+}
+.renegade-assistant strong {
+  font-weight: 650;
+}
+.renegade-assistant em {
+  font-style: italic;
+}
+.renegade-assistant a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.renegade-assistant blockquote {
+  border-left: 3px solid var(--color-stone-300, #d6d3d1);
+  padding-left: 1em;
+  margin: 0.75em 0;
+  color: var(--color-stone-500, #78716c);
+  font-style: italic;
+}
+.renegade-assistant hr {
+  border: 0;
+  border-top: 1px solid var(--color-stone-200, #e7e5e4);
+  margin: 1.5em 0;
+}
+.renegade-assistant :not(pre) > code {
+  background: var(--color-stone-100, #f5f5f4);
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.renegade-assistant table {
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 0.95em;
+  /* Streamdown adds its own outer table border, a wrapper border, and `divide-y`
+     row dividers — they double up with our cell grid. Drop them; the collapsed
+     th/td borders below are the single source of truth. */
+  border: 0;
+}
+.renegade-assistant [data-streamdown='table-wrapper'] {
+  border: 0;
+}
+.renegade-assistant thead,
+.renegade-assistant tbody,
+.renegade-assistant tr {
+  border: 0 !important;
+}
+.renegade-assistant th,
+.renegade-assistant td {
+  border: 1px solid var(--color-stone-200, #e7e5e4);
+  padding: 0.4em 0.65em;
+  text-align: left;
+}

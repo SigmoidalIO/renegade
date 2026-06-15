@@ -1,0 +1,59 @@
+appId: com.renegade.app
+productName: Renegade
+copyright: Renegade — AI free for everyone
+
+# pnpm hoists electron to the repo-root node_modules, so electron-builder (run
+# from apps/desktop) can't auto-detect the installed version. Pin it explicitly.
+# Keep this in sync with the `electron` devDependency in package.json.
+electronVersion: 42.4.0
+
+directories:
+  output: dist
+  buildResources: build
+
+# electron-vite emits the compiled main/preload/renderer into out/.
+files:
+  - out/**
+  - package.json
+  # Vite fully bundles the renderer, and main/preload bundle the internal
+  # @renegade/* packages, so NOTHING is require()d from node_modules at runtime
+  # (verified: the built main/preload only require electron + node:*). Without
+  # this, electron-builder ships the entire production dependency tree — e.g.
+  # @lobehub/icons drags in mermaid/cytoscape/babel/opentelemetry — bloating the
+  # asar to ~222 MB. Excluding it drops the asar to ~10 MB.
+  - "!node_modules/**/*"
+  # Source maps are debug artifacts — don't ship them to users.
+  - "!**/*.map"
+
+# The esbuild-bundled daemon and (later) the Ollama binary ship OUTSIDE asar
+# under Contents/Resources/, resolved at runtime via process.resourcesPath.
+extraResources:
+  - from: resources/daemon
+    to: daemon
+    filter:
+      - "**/*"
+      - "!*.map" # drop daemon.cjs.map (~6 MB) from the shipped bundle
+
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    # zip is required for Squirrel.Mac auto-update even though we ship the dmg.
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Notarization is intentionally DISABLED for now (no Developer ID yet).
+  # When a cert exists: set `notarize: { teamId: "XXXXXXXXXX" }` and provide
+  # APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER (or APPLE_ID creds).
+  notarize: false
+
+dmg:
+  title: ${productName}

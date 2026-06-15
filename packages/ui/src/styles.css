@@ -1,0 +1,3 @@
+/* @renegade/ui shared component styles.
+ * Design tokens (fonts, palette) live in the renderer's Tailwind @theme block;
+ * this file holds component-level styles + animations as the library grows. */
