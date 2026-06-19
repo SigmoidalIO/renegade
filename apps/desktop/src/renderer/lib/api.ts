@@ -75,6 +75,12 @@ export class DaemonApi {
     })
   }
 
+  /** Subscribe an email to the newsletter (proxied through the daemon, since the
+   *  renderer's CSP blocks external hosts). Throws the daemon's message on failure. */
+  newsletterSignup(email: string): Promise<{ ok: boolean }> {
+    return this.send('/api/newsletter', { email })
+  }
+
   conversations(): Promise<ConversationSummary[]> {
     return this.json('/api/conversations')
   }

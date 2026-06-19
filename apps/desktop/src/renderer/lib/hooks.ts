@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseModelId, type DaemonEvent } from '@renegade/types'
 import { pickDefaultModel } from './models.js'
+import { friendlyModel } from './modelName.js'
 import { DaemonApi } from './api.js'
 import { useAppStore } from './store.js'
 import { toUIMessages } from './convert.js'
@@ -122,6 +123,18 @@ export function useModelActions() {
       if (!errored) {
         await refresh()
         setPull(name, { percent: 100, status: 'installed', done: true })
+        // Desktop notification on completion, if enabled (Settings → Notifications).
+        if (
+          useAppStore.getState().notifyOnDownload &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification('Renegade', { body: `${friendlyModel(name).name} finished downloading` })
+          } catch {
+            /* notifications unavailable — ignore */
+          }
+        }
         setTimeout(() => clearPull(name), 1500)
       }
     },
@@ -213,6 +226,23 @@ export function useElapsedSeconds(active: boolean): number {
   return secs
 }
 
+/**
+ * Subscribe to app-update status and, if the user has auto-update enabled, kick
+ * off a check on launch. The renderer decides WHEN to check (opt-in); the main
+ * process handles the actual download + install-on-quit.
+ */
+export function useUpdates(): void {
+  useEffect(() => {
+    const bridge = window.renegade
+    if (!bridge?.onUpdateStatus) return
+    const off = bridge.onUpdateStatus((s) => useAppStore.getState().setUpdateStatus(s))
+    if (useAppStore.getState().autoUpdate) {
+      void bridge.checkForUpdates().catch(() => undefined)
+    }
+    return off
+  }, [])
+}
+
 /** Refresh the local-model list, auto-selecting the first if none chosen. */
 export function useRefreshLocalModels(): () => Promise<void> {
   const api = useApi()
@@ -250,6 +280,7 @@ export function useBoot(): { booted: boolean; error?: string } {
     if (started.current) return
     started.current = true
     let es: EventSource | undefined
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
 
     async function boot() {
       if (!window.renegade) {
@@ -262,6 +293,24 @@ export function useBoot(): { booted: boolean; error?: string } {
         setBaseURL(base)
 
         const api = new DaemonApi(base)
+
+        // Defer the onboarding decision until Ollama has SETTLED. At launch it's
+        // usually still 'starting' (autoStart spawns it in the background), and
+        // deciding then would wrongly flash onboarding / "No model". So we hold
+        // the splash until a settled state (running/external/absent/error), then
+        // decide ONCE and reveal the app. A timeout backstops a stuck engine.
+        let decided = false
+        const decide = (state: string | undefined, models: readonly unknown[]) => {
+          if (decided) return
+          const ready = state === 'running' || state === 'external'
+          const settled = ready || state === 'absent' || state === 'error'
+          if (!settled) return // transient (unknown/starting) — keep waiting
+          decided = true
+          if (settleTimer) clearTimeout(settleTimer)
+          if (!ready || models.length === 0) useAppStore.getState().setOnboardingActive(true)
+          setBooted(true)
+        }
+
         const [status, models, conversations] = await Promise.all([
           api.ollamaStatus().catch(() => undefined),
           api.localModels().catch(() => []),
@@ -275,16 +324,34 @@ export function useBoot(): { booted: boolean; error?: string } {
           const def = pickDefaultModel(models)
           if (def) store.setSelectedModel(def)
         }
-        // Run onboarding until the user is set up: Ollama ready + a model present.
-        const ollamaReady = status?.state === 'running' || status?.state === 'external'
-        if (!ollamaReady || models.length === 0) store.setOnboardingActive(true)
 
         es = new EventSource(`${base}/api/events`)
         es.onmessage = (ev) => {
           try {
             const event = JSON.parse(ev.data) as DaemonEvent
-            if (event.type === 'ollama-status') setOllama(event.status)
-            else if (event.type === 'vault-changed') {
+            if (event.type === 'ollama-status') {
+              setOllama(event.status)
+              const state = event.status.state
+              const ready = state === 'running' || state === 'external'
+              // When Ollama becomes ready, the boot model list (fetched before it
+              // was up) may be empty — re-fetch, then decide with fresh data.
+              if (ready && useAppStore.getState().localModels.length === 0) {
+                void api
+                  .localModels()
+                  .then((m) => {
+                    const s = useAppStore.getState()
+                    s.setLocalModels(m)
+                    if (!s.selectedModel) {
+                      const def = pickDefaultModel(m)
+                      if (def) s.setSelectedModel(def)
+                    }
+                    decide(state, m)
+                  })
+                  .catch(() => decide(state, useAppStore.getState().localModels))
+              } else {
+                decide(state, useAppStore.getState().localModels)
+              }
+            } else if (event.type === 'vault-changed') {
               void api
                 .conversations()
                 .then((c) => useAppStore.getState().setConversations(c))
@@ -294,14 +361,29 @@ export function useBoot(): { booted: boolean; error?: string } {
             /* keepalive */
           }
         }
-        setBooted(true)
+
+        // Decide immediately if Ollama is already settled; else wait for events.
+        decide(status?.state, models)
+        // Backstop: don't hold the splash forever if the engine never settles —
+        // reveal the app, and show onboarding only if no models turned up.
+        settleTimer = setTimeout(() => {
+          if (decided) return
+          decided = true
+          if (useAppStore.getState().localModels.length === 0) {
+            useAppStore.getState().setOnboardingActive(true)
+          }
+          setBooted(true)
+        }, 12_000)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       }
     }
 
     void boot()
-    return () => es?.close()
+    return () => {
+      es?.close()
+      if (settleTimer) clearTimeout(settleTimer)
+    }
   }, [setBaseURL, setOllama])
 
   return { booted, error }

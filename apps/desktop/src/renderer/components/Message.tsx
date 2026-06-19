@@ -18,21 +18,32 @@ const mathPlugin: MathPlugin = {
   rehypePlugin: [rehypeKatex, { throwOnError: false }],
 }
 
-// Models use varied math delimiters; normalize \[..\] and \(..\) to $$/$ so
-// remark-math parses them (it only handles $ and $$ natively).
+// Models use varied math delimiters and also write dollar amounts. remend/KaTeX
+// only know `$`/`$$`, so we (a) protect real inline-math spans, (b) escape lone
+// `$` currency so two prices don't get paired into a slanted "equation", then
+// (c) normalize \[..\] and \(..\) → $$/$.
+const MATH_PLACEHOLDER = /RNGMATH(\d+)RNGMATH/g
 function normalizeMath(s: string): string {
-  return (
-    s
-      // Escape currency so remark-math doesn't treat the text between two `$`
-      // as inline math (e.g. "$12B → $41B" was rendering as slanted math with
-      // the dollar signs eaten). Only a lone `$` immediately before a digit is
-      // treated as currency — `$$` display math, already-escaped `\$`, and
-      // letter-led inline math like `$x^2$` are left untouched. (A real inline
-      // equation that starts with a digit, e.g. `$2x$`, is the rare casualty.)
-      .replace(/(?<![\\$])\$(?=\d)/g, '\\$')
-      .replace(/\\\[([\s\S]*?)\\\]/g, (_m, body: string) => `$$${body}$$`)
-      .replace(/\\\(([\s\S]*?)\\\)/g, (_m, body: string) => `$${body}$`)
-  )
+  // (a) Protect well-formed inline math ($…$ whose body has a \command, =/^/_/{},
+  // or an operator between operands) so the currency escape below can't break a
+  // DIGIT-LEADING one like "$2 + 2 = 4$" (whose opening `$` looks like currency).
+  // Edges must be non-space, per math convention.
+  const spans: string[] = []
+  let out = s.replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (m, body: string) => {
+    const mathy = /\\[a-zA-Z]|[=^_{}]|[\dA-Za-z)]\s*[+\-*/]\s*[\dA-Za-z(\\]/.test(body)
+    if (!mathy) return m
+    spans.push(m)
+    return `RNGMATH${spans.length - 1}RNGMATH`
+  })
+  // (b) A lone `$` immediately before a digit = currency → escape it (e.g.
+  // "$12B → $41B"). Protected math (now placeholders) is untouched. The rare
+  // casualty is bare digit-led math with no operator, e.g. "$2x$".
+  out = out.replace(/(?<![\\$])\$(?=\d)/g, '\\$')
+  out = out.replace(MATH_PLACEHOLDER, (_m, i: string) => spans[Number(i)]!)
+  // (c) \[..\] → $$..$$ (display), \(..\) → $..$ (inline).
+  return out
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_m, body: string) => `$$${body}$$`)
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_m, body: string) => `$${body}$`)
 }
 
 // Rendered statically (always visible, never re-animated). The smooth reveal

@@ -7,6 +7,7 @@ import { registerOllamaRoutes } from './routes/ollama.js'
 import { registerModelRoutes } from './routes/models.js'
 import { registerConversationRoutes } from './routes/conversations.js'
 import { registerIntegrationRoutes } from './routes/integrations.js'
+import { registerNewsletterRoutes } from './routes/newsletter.js'
 
 /**
  * Build the Fastify app. The daemon binds 127.0.0.1 only, so reflecting any
@@ -30,6 +31,7 @@ export async function buildServer(ctx: DaemonContext): Promise<FastifyInstance> 
   registerModelRoutes(app, ctx)
   registerConversationRoutes(app, ctx)
   registerIntegrationRoutes(app, ctx)
+  registerNewsletterRoutes(app)
 
   // Server-Sent Events stream of DaemonEvents.
   app.get('/api/events', (req, reply) => {

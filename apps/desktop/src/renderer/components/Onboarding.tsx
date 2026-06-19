@@ -8,6 +8,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Mail,
   Search,
   ShieldCheck,
 } from 'lucide-react'
@@ -708,6 +709,26 @@ function SearchStep({ onNext, onBack }: { onNext: () => void; onBack: () => void
 }
 
 function DoneStep({ onFinish, onBack }: { onFinish: () => void; onBack: () => void }) {
+  const api = useApi()
+  const [email, setEmail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
+  // "Continue" subscribes (then finishes); "Skip for now" just finishes.
+  async function subscribe() {
+    if (!valid || !api || submitting) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      await api.newsletterSignup(email.trim())
+      onFinish()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Signup failed — please try again.')
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -719,19 +740,59 @@ function DoneStep({ onFinish, onBack }: { onFinish: () => void; onBack: () => vo
       <p className="mt-3 max-w-md font-serif text-lg leading-relaxed text-stone-600">
         That&rsquo;s all! You can start exploring the world of free and private AI.
       </p>
+
+      <div className="mt-8 w-full max-w-sm rounded-xl border border-stone-200 bg-white p-4 text-left">
+        <div className="flex items-center gap-2 text-sm font-medium text-stone-700">
+          <Mail className="h-4 w-4 text-stone-400" />
+          Sign up for our newsletter <span className="font-normal text-stone-400">(optional)</span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-stone-500">
+          Occasional updates on Renegade — new models, features, and releases. No spam.
+        </p>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setError(null)
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && void subscribe()}
+          placeholder="you@example.com"
+          className="mt-3 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-400"
+        />
+        {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
+      </div>
+
       <p className="mt-4 flex items-center gap-1.5 text-xs text-stone-400">
         <Lock className="h-3.5 w-3.5" /> Everything runs locally, on your machine.
       </p>
-      <div className="mt-8 flex items-center gap-4">
+
+      <div className="mt-6 flex items-center gap-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm text-stone-400 transition hover:text-stone-600"
+          disabled={submitting}
+          className="inline-flex items-center gap-1.5 text-sm text-stone-400 transition hover:text-stone-600 disabled:opacity-40"
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
-        <Primary onClick={onFinish}>
-          Start exploring <ArrowRight className="h-4 w-4" />
+        <button
+          type="button"
+          onClick={onFinish}
+          className="text-sm font-medium text-stone-500 transition hover:text-stone-700"
+        >
+          Skip for now
+        </button>
+        <Primary onClick={() => void subscribe()} disabled={!valid || submitting}>
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Signing up…
+            </>
+          ) : (
+            <>
+              Continue <ArrowRight className="h-4 w-4" />
+            </>
+          )}
         </Primary>
       </div>
     </div>

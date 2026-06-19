@@ -1,12 +1,12 @@
-# Homebrew Cask for Renegade — https://github.com/sigmoidal/renegade
+# Homebrew Cask for Renegade — https://github.com/SigmoidalIO/renegade
 #
 # This file is the staged contents of a TAP repo. Homebrew requires the tap
 # repo to be named "homebrew-<something>" (the prefix is not optional), e.g.
-#   github.com/sigmoidal/homebrew-renegade  →  tap "sigmoidal/renegade"
+#   github.com/SigmoidalIO/homebrew-renegade  →  tap "SigmoidalIO/renegade"
 # and casks must live in a top-level Casks/ directory, i.e. Casks/renegade.rb.
 #
 # ── TODO before the first release ────────────────────────────────────────────
-#   1. Replace "sigmoidal" everywhere below with your real GitHub org/user.
+#   1. Replace "SigmoidalIO" everywhere below with your real GitHub org/user.
 #   2. Bump `version` to match apps/desktop/package.json.
 #   3. Cut a GitHub Release tagged v<version> with BOTH dmgs attached:
 #        Renegade-<version>-arm64.dmg   Renegade-<version>-x64.dmg
@@ -27,21 +27,20 @@ cask "renegade" do
   sha256 arm:   "0000000000000000000000000000000000000000000000000000000000000000",
          intel: "1111111111111111111111111111111111111111111111111111111111111111"
 
-  url "https://github.com/sigmoidal/renegade/releases/download/v#{version}/Renegade-#{version}-#{arch}.dmg",
-      verified: "github.com/sigmoidal/renegade/"
+  url "https://github.com/SigmoidalIO/renegade/releases/download/v#{version}/Renegade-#{version}-#{arch}.dmg",
+      verified: "github.com/SigmoidalIO/renegade/"
   name "Renegade"
   desc "Local-first AI chat with open-source models, no kill-switch"
-  homepage "https://github.com/sigmoidal/renegade"
+  homepage "https://github.com/SigmoidalIO/renegade"
 
   livecheck do
     url :url
     strategy :github_latest
   end
 
-  # Uncomment once electron-updater is wired (the build already ships the .zip
-  # that Squirrel.Mac needs). This asserts the app updates itself, so
-  # `brew upgrade` won't fight the in-app updater. Until then, leave it off.
-  # auto_updates true
+  # electron-updater is wired (the build ships the .zip Squirrel.Mac needs), so
+  # the app updates itself and `brew upgrade` won't fight the in-app updater.
+  auto_updates true
 
   # Minimum supported macOS — a bare symbol means "this version or newer".
   # Matches the bundled Ollama's floor; adjust if needed.

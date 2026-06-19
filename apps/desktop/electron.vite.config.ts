@@ -9,7 +9,10 @@ const internal = ['@renegade/types', '@renegade/core', '@renegade/ui']
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: internal })],
+    // electron-updater is BUNDLED into the main chunk (not externalized): the
+    // packaged app ships nothing from node_modules, so any runtime require()
+    // would fail — everything the main process needs must live in out/.
+    plugins: [externalizeDepsPlugin({ exclude: [...internal, 'electron-updater'] })],
     build: {
       sourcemap: true,
       rollupOptions: {

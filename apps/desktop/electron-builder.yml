@@ -2,6 +2,15 @@ appId: com.renegade.app
 productName: Renegade
 copyright: Renegade — AI free for everyone
 
+# Update feed. electron-builder embeds app-update.yml in the app so the updater
+# knows where to look; `electron-builder --publish` uploads the artifacts +
+# latest-mac.yml to the GitHub Release. Auto-update activates once builds are
+# code-signed (Squirrel verifies the Developer ID signature on each update).
+publish:
+  provider: github
+  owner: SigmoidalIO
+  repo: renegade
+
 # pnpm hoists electron to the repo-root node_modules, so electron-builder (run
 # from apps/desktop) can't auto-detect the installed version. Pin it explicitly.
 # Keep this in sync with the `electron` devDependency in package.json.

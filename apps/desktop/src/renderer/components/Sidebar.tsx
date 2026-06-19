@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { MessageSquare, Plus, Search, Trash2 } from 'lucide-react'
 import type { ConversationSummary } from '@renegade/types'
 import { StatusDot, cn, type DotTone } from '@renegade/ui'
 import { useAppStore } from '../lib/store.js'
 import { useConversationActions } from '../lib/hooks.js'
+import { ModelLogo } from '../lib/modelLogo.js'
+
+/** A conversation's model id is "provider:model" (e.g. "ollama:qwen3:14b").
+ *  Pull out the model name so we can show its provider/model logo. */
+function convModelName(id?: string): string | null {
+  if (!id) return null
+  const idx = id.indexOf(':')
+  return idx === -1 ? id : id.slice(idx + 1)
+}
 
 const stateTone: Record<string, DotTone> = {
   running: 'ok',
@@ -110,10 +119,15 @@ export function Sidebar() {
                 <button
                   type="button"
                   onClick={() => void open(c.id)}
-                  className="block w-full truncate rounded-lg px-3 py-1.5 pr-8 text-left text-stone-700"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 pr-8 text-left text-stone-700"
                   title={c.title}
                 >
-                  {c.title}
+                  {convModelName(c.model) ? (
+                    <ModelLogo name={convModelName(c.model)!} size={16} />
+                  ) : (
+                    <MessageSquare className="h-4 w-4 shrink-0 text-stone-300" />
+                  )}
+                  <span className="truncate">{c.title}</span>
                 </button>
                 {/* Overlaid as a sibling (buttons can't nest); stops propagation
                     so deleting doesn't also select. */}

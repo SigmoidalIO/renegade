@@ -1,17 +1,40 @@
-import { useState } from 'react'
-import { Check, ChevronDown, Loader2, Store } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, ChevronDown, Eye, Loader2, Sparkles, Store, Wrench } from 'lucide-react'
+import type { CatalogModel } from '@renegade/types'
 import { cn, StatusDot } from '@renegade/ui'
+import { useApi } from '../lib/hooks.js'
 import { useAppStore } from '../lib/store.js'
 import { friendlyModel } from '../lib/modelName.js'
 import { ModelLogo } from '../lib/modelLogo.js'
 
-/** How long Ollama keeps a model in memory after the last message. */
-const KEEP_ALIVE_OPTIONS = [
-  { value: '5m', label: '5 minutes (default)' },
-  { value: '30m', label: '30 minutes' },
-  { value: '1h', label: '1 hour' },
-  { value: '-1', label: 'Until I switch or quit' },
-]
+// Capability → small colored icon badge (tools / vision / reasoning).
+const CAP_ICON: Record<string, { Icon: typeof Wrench; cls: string; title: string }> = {
+  tools: { Icon: Wrench, cls: 'bg-emerald-50 text-emerald-600', title: 'Tool calling' },
+  vision: { Icon: Eye, cls: 'bg-blue-50 text-blue-600', title: 'Vision' },
+  thinking: { Icon: Sparkles, cls: 'bg-violet-50 text-violet-600', title: 'Reasoning' },
+}
+const CAP_ORDER = ['tools', 'vision', 'thinking']
+
+function CapIcons({ caps }: { caps: string[] }) {
+  const shown = CAP_ORDER.filter((c) => caps.includes(c))
+  if (shown.length === 0) return null
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {shown.map((c) => {
+        const { Icon, cls, title } = CAP_ICON[c]!
+        return (
+          <span
+            key={c}
+            title={title}
+            className={cn('flex h-[18px] w-[18px] items-center justify-center rounded-md', cls)}
+          >
+            <Icon className="h-3 w-3" />
+          </span>
+        )
+      })}
+    </span>
+  )
+}
 
 export function ModelPicker() {
   const localModels = useAppStore((s) => s.localModels)
@@ -20,9 +43,24 @@ export function ModelPicker() {
   const setStoreOpen = useAppStore((s) => s.setStoreOpen)
   const ollama = useAppStore((s) => s.ollama)
   const loadingModel = useAppStore((s) => s.loadingModel)
-  const keepAlive = useAppStore((s) => s.keepAlive)
-  const setKeepAlive = useAppStore((s) => s.setKeepAlive)
   const [open, setOpen] = useState(false)
+
+  // Per-model capabilities come from the curated catalog (same source the model
+  // store uses for its badges). Fetched once; matched by name (tolerating :latest).
+  const api = useApi()
+  const [caps, setCaps] = useState<Record<string, string[]>>({})
+  useEffect(() => {
+    if (!api) return
+    void api
+      .catalog()
+      .then((cat: CatalogModel[]) => {
+        const map: Record<string, string[]> = {}
+        for (const m of cat) map[m.name] = m.capabilities
+        setCaps(map)
+      })
+      .catch(() => undefined)
+  }, [api])
+  const capsFor = (name: string) => caps[name] ?? caps[name.replace(/:latest$/, '')] ?? []
 
   const selectedMeta = localModels.find((m) => m.name === selected?.model)
   const label = selected ? friendlyModel(selected.model, selectedMeta?.parameterSize).name : 'No model'
@@ -53,7 +91,7 @@ export function ModelPicker() {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 z-20 mt-1 max-h-[60vh] w-72 overflow-auto rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
+          <div className="absolute left-0 z-20 mt-1 max-h-[60vh] w-80 overflow-auto rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
             <div className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-stone-400">
               Local models
             </div>
@@ -85,6 +123,7 @@ export function ModelPicker() {
                       {friendly.subtext}
                     </span>
                   </span>
+                  <CapIcons caps={capsFor(m.name)} />
                   {active && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
                 </button>
               )
@@ -101,31 +140,6 @@ export function ModelPicker() {
               <Store className="h-4 w-4 shrink-0 text-stone-400" />
               Browse &amp; install models…
             </button>
-
-            <div className="my-1 border-t border-stone-100" />
-            <div className="px-2 py-1.5">
-              <label
-                htmlFor="keep-alive"
-                className="mb-1 block text-xs font-medium uppercase tracking-wide text-stone-400"
-              >
-                Keep model in memory
-              </label>
-              <select
-                id="keep-alive"
-                value={keepAlive}
-                onChange={(e) => setKeepAlive(e.target.value)}
-                className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm text-stone-700 focus:border-stone-300 focus:outline-none"
-              >
-                {KEEP_ALIVE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-[11px] leading-snug text-stone-400">
-                Longer keeps replies instant but holds memory. Switching models frees the old one.
-              </p>
-            </div>
           </div>
         </>
       )}

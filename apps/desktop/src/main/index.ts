@@ -4,6 +4,7 @@ import path from 'node:path'
 import { IpcChannels, type BootInfo, type DaemonBootConfig } from '@renegade/types'
 import { DaemonManager } from './daemon.js'
 import { SecretStore } from './secrets.js'
+import { setupUpdater } from './updater.js'
 
 // Set the product name early so app.getPath('userData') resolves to
 // ~/Library/Application Support/Renegade (not the @renegade/desktop pkg name).
@@ -135,6 +136,7 @@ void app.whenReady().then(() => {
   daemon.start()
   daemon.pushSecrets(secrets.all()) // queued; delivered when the daemon reports ready
   registerIpc(boot)
+  setupUpdater(() => mainWindow)
   buildAppMenu()
   createWindow()
 

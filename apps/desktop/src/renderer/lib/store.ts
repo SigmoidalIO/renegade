@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import type { UIMessage } from 'ai'
-import type { ConversationSummary, LocalModel, ModelRef, OllamaStatus } from '@renegade/types'
+import type {
+  ConversationSummary,
+  LocalModel,
+  ModelRef,
+  OllamaStatus,
+  UpdateStatus,
+} from '@renegade/types'
 import { uuid } from './util.js'
 
 const KEEP_ALIVE_KEY = 'renegade.keepAlive'
@@ -11,6 +17,24 @@ function loadKeepAlive(): string {
     return localStorage.getItem(KEEP_ALIVE_KEY) || DEFAULT_KEEP_ALIVE
   } catch {
     return DEFAULT_KEEP_ALIVE
+  }
+}
+
+const NOTIFY_KEY = 'renegade.notifyOnDownload'
+function loadNotify(): boolean {
+  try {
+    return localStorage.getItem(NOTIFY_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+const AUTO_UPDATE_KEY = 'renegade.autoUpdate'
+function loadAutoUpdate(): boolean {
+  try {
+    return localStorage.getItem(AUTO_UPDATE_KEY) !== '0' // default ON
+  } catch {
+    return true
   }
 }
 
@@ -64,6 +88,22 @@ interface AppState {
   integrationsOpen: boolean
   setIntegrationsOpen: (open: boolean) => void
 
+  /** Settings modal visibility. */
+  settingsOpen: boolean
+  setSettingsOpen: (open: boolean) => void
+
+  /** Fire an OS notification when a model finishes downloading. Persisted. */
+  notifyOnDownload: boolean
+  setNotifyOnDownload: (v: boolean) => void
+
+  /** Check for / download app updates automatically on launch. Persisted. */
+  autoUpdate: boolean
+  setAutoUpdate: (v: boolean) => void
+
+  /** Latest app-update status pushed from the main process (or null). */
+  updateStatus: UpdateStatus | null
+  setUpdateStatus: (s: UpdateStatus) => void
+
   /** Whether the onboarding flow is showing (set at boot if not set up, or
    *  manually via "Run setup again"). Latched until the user finishes it. */
   onboardingActive: boolean
@@ -112,6 +152,30 @@ export const useAppStore = create<AppState>((set) => ({
   setStoreOpen: (storeOpen) => set({ storeOpen }),
   integrationsOpen: false,
   setIntegrationsOpen: (integrationsOpen) => set({ integrationsOpen }),
+  settingsOpen: false,
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  notifyOnDownload: loadNotify(),
+  setNotifyOnDownload: (notifyOnDownload) =>
+    set(() => {
+      try {
+        localStorage.setItem(NOTIFY_KEY, notifyOnDownload ? '1' : '0')
+      } catch {
+        /* storage unavailable — keep in-memory only */
+      }
+      return { notifyOnDownload }
+    }),
+  autoUpdate: loadAutoUpdate(),
+  setAutoUpdate: (autoUpdate) =>
+    set(() => {
+      try {
+        localStorage.setItem(AUTO_UPDATE_KEY, autoUpdate ? '1' : '0')
+      } catch {
+        /* storage unavailable — keep in-memory only */
+      }
+      return { autoUpdate }
+    }),
+  updateStatus: null,
+  setUpdateStatus: (updateStatus) => set({ updateStatus }),
   onboardingActive: false,
   setOnboardingActive: (onboardingActive) => set({ onboardingActive }),
   pulls: {},
