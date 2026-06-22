@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Bell, Info, Lock, RefreshCw, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Bell,
+  Globe,
+  Info,
+  Lock,
+  Plug,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { cn } from '@renegade/ui'
 import { useAppStore } from '../lib/store.js'
 
@@ -112,13 +123,17 @@ function GeneralTab() {
 }
 
 function NotificationsTab() {
-  const notify = useAppStore((s) => s.notifyOnDownload)
-  const setNotify = useAppStore((s) => s.setNotifyOnDownload)
+  const onDownload = useAppStore((s) => s.notifyOnDownload)
+  const setOnDownload = useAppStore((s) => s.setNotifyOnDownload)
+  const onGeneration = useAppStore((s) => s.notifyOnGenerationComplete)
+  const setOnGeneration = useAppStore((s) => s.setNotifyOnGenerationComplete)
+  const onInput = useAppStore((s) => s.notifyOnInputRequest)
+  const setOnInput = useAppStore((s) => s.setNotifyOnInputRequest)
   const supported = typeof Notification !== 'undefined'
   const [perm, setPerm] = useState<NotificationPermission>(supported ? Notification.permission : 'denied')
 
-  const toggle = async (v: boolean) => {
-    // Ask the OS for permission the first time it's switched on.
+  // Each toggle requests OS permission the first time any notification is enabled.
+  const toggle = (set: (v: boolean) => void) => async (v: boolean) => {
     if (v && supported && Notification.permission === 'default') {
       try {
         setPerm(await Notification.requestPermission())
@@ -126,21 +141,43 @@ function NotificationsTab() {
         /* ignore — toggle still records the preference */
       }
     }
-    setNotify(v)
+    set(v)
   }
+  const anyOn = onDownload || onGeneration || onInput
 
   return (
     <div className="max-w-lg">
       <h2 className="font-serif text-2xl font-medium text-stone-800">Notifications</h2>
+      <p className="mt-1 text-sm leading-relaxed text-stone-500">
+        Renegade only notifies you when its window isn’t focused — step away from a long task
+        and get pinged, with no banners while you’re already watching. Click a notification to
+        jump back.
+      </p>
+
+      <SectionTitle>Chat</SectionTitle>
+      <Row
+        title="Generation complete"
+        desc="When a long response finishes while you’re in another app."
+      >
+        <Toggle on={onGeneration} onChange={(v) => void toggle(setOnGeneration)(v)} />
+      </Row>
+      <Row
+        title="Input requested"
+        desc="When Renegade needs a decision — like approving a tool call."
+      >
+        <Toggle on={onInput} onChange={(v) => void toggle(setOnInput)(v)} />
+      </Row>
+
       <SectionTitle>Downloads</SectionTitle>
       <Row
         title="Model download finished"
-        desc="Show a desktop notification when a model finishes downloading in the background."
+        desc="When a model finishes downloading in the background."
       >
-        <Toggle on={notify} onChange={(v) => void toggle(v)} />
+        <Toggle on={onDownload} onChange={(v) => void toggle(setOnDownload)(v)} />
       </Row>
-      {notify && perm === 'denied' && (
-        <p className="mt-2 text-xs leading-relaxed text-amber-600">
+
+      {anyOn && perm === 'denied' && (
+        <p className="mt-3 text-xs leading-relaxed text-amber-600">
           Notifications are blocked at the system level — turn them on for Renegade in System
           Settings → Notifications.
         </p>
@@ -230,11 +267,30 @@ function AboutTab() {
     <div className="max-w-lg">
       <h2 className="font-serif text-2xl font-medium text-stone-800">About</h2>
       <p className="mt-5 font-serif text-3xl font-medium tracking-tight text-stone-800">Renegade</p>
-      {version && <p className="mt-1 text-sm text-stone-500">Version {version}</p>}
+      <p className="mt-0.5 text-sm text-stone-500">
+        by{' '}
+        <a
+          href="https://sigmoidal.io"
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-stone-600 underline-offset-2 transition hover:text-stone-900 hover:underline"
+        >
+          Sigmoidal
+        </a>
+      </p>
+      {version && <p className="mt-2 text-sm text-stone-500">Version {version}</p>}
       <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-600">
         Powerful AI that runs on your own machine — free for everyone, fully private, with no account
         and no kill-switch.
       </p>
+      <a
+        href="https://renegadeapp.ai"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-stone-700 underline-offset-2 transition hover:text-stone-900 hover:underline"
+      >
+        <Globe className="h-3.5 w-3.5" /> renegadeapp.ai
+      </a>
       <p className="mt-4 flex items-center gap-1.5 text-xs text-stone-400">
         <Lock className="h-3.5 w-3.5" /> Your conversations and models never leave your computer.
       </p>
@@ -245,6 +301,7 @@ function AboutTab() {
 export function Settings() {
   const open = useAppStore((s) => s.settingsOpen)
   const setOpen = useAppStore((s) => s.setSettingsOpen)
+  const setIntegrationsOpen = useAppStore((s) => s.setIntegrationsOpen)
   const [tab, setTab] = useState<Tab>('general')
 
   if (!open) return null
@@ -274,6 +331,20 @@ export function Settings() {
               <Icon className="h-4 w-4 shrink-0" /> {label}
             </button>
           ))}
+
+          {/* Integrations keeps its own roomy panel — this just launches it (the
+              arrow signals it opens a separate window, not a tab here). */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              setIntegrationsOpen(true)
+            }}
+            className="mt-auto flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-stone-500 transition hover:bg-stone-200/50"
+          >
+            <Plug className="h-4 w-4 shrink-0" /> Integrations
+            <ArrowUpRight className="ml-auto h-3.5 w-3.5 text-stone-400" />
+          </button>
         </nav>
 
         {/* Right — content for the active tab */}

@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 
 // The renderer's CSP only allows localhost connections, so the newsletter signup
-// is proxied through the daemon (Node, no CSP) to the public endpoint.
-const NEWSLETTER_URL = 'https://renegadeapp.ai/api/app-newsletter-signup'
+// is proxied through the daemon (Node, no CSP) to the public endpoint. Use the
+// canonical www host + the `app/newsletter-signup` path directly — the apex
+// 308-redirects to www, and the hyphenated path 404s.
+const NEWSLETTER_URL = 'https://www.renegadeapp.ai/api/app/newsletter-signup'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function registerNewsletterRoutes(app: FastifyInstance): void {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseModelId, type DaemonEvent } from '@renegade/types'
 import { pickDefaultModel } from './models.js'
 import { friendlyModel } from './modelName.js'
+import { notify } from './notify.js'
 import { DaemonApi } from './api.js'
 import { useAppStore } from './store.js'
 import { toUIMessages } from './convert.js'
@@ -124,16 +125,8 @@ export function useModelActions() {
         await refresh()
         setPull(name, { percent: 100, status: 'installed', done: true })
         // Desktop notification on completion, if enabled (Settings → Notifications).
-        if (
-          useAppStore.getState().notifyOnDownload &&
-          typeof Notification !== 'undefined' &&
-          Notification.permission === 'granted'
-        ) {
-          try {
-            new Notification('Renegade', { body: `${friendlyModel(name).name} finished downloading` })
-          } catch {
-            /* notifications unavailable — ignore */
-          }
+        if (useAppStore.getState().notifyOnDownload) {
+          notify(`${friendlyModel(name).name} finished downloading`)
         }
         setTimeout(() => clearPull(name), 1500)
       }

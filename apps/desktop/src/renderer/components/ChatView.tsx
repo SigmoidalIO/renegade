@@ -7,9 +7,11 @@ import {
 } from 'ai'
 import { useAppStore } from '../lib/store.js'
 import { useApi, useElapsedSeconds, useSelectedCapabilities } from '../lib/hooks.js'
+import { notify } from '../lib/notify.js'
 import { Message } from './Message.js'
 import { Composer } from './Composer.js'
 import { ThinkingIndicator } from './ThinkingIndicator.js'
+import { isDynamicToolPart } from './ToolCall.js'
 
 export function ChatView() {
   const baseURL = useAppStore((s) => s.baseURL)
@@ -49,6 +51,39 @@ export function ChatView() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' })
   }, [messages, streaming])
+
+  // Notify when a (long) generation finishes — so you can step away and get
+  // pinged. Fires on the active→ready transition; notify() is no-op while the
+  // window is focused, so it never fires when you're watching the reply stream.
+  const prevStatus = useRef(status)
+  useEffect(() => {
+    const was = prevStatus.current
+    prevStatus.current = status
+    if ((was === 'streaming' || was === 'submitted') && status === 'ready') {
+      if (useAppStore.getState().notifyOnGenerationComplete) notify('Your response is ready.')
+    }
+  }, [status])
+
+  // Notify when the model asks to run a tool and is waiting on your approval.
+  // Scan messages for newly-surfaced approval requests (each fires once, keyed
+  // by approval id). Also focus-gated, so it only pings when you've tabbed away.
+  const notifiedApprovals = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!useAppStore.getState().notifyOnInputRequest) return
+    for (const m of messages) {
+      for (const p of m.parts ?? []) {
+        if (
+          isDynamicToolPart(p) &&
+          p.state === 'approval-requested' &&
+          p.approval?.id &&
+          !notifiedApprovals.current.has(p.approval.id)
+        ) {
+          notifiedApprovals.current.add(p.approval.id)
+          notify(`Renegade needs your approval to run “${p.toolName}”.`)
+        }
+      }
+    }
+  }, [messages])
 
   const send = (text: string, files: FileUIPart[] = []) => {
     if (!selectedModel) return

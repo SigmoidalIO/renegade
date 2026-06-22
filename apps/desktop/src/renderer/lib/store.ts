@@ -21,11 +21,21 @@ function loadKeepAlive(): string {
 }
 
 const NOTIFY_KEY = 'renegade.notifyOnDownload'
-function loadNotify(): boolean {
+const NOTIFY_GEN_KEY = 'renegade.notifyOnGenerationComplete'
+const NOTIFY_INPUT_KEY = 'renegade.notifyOnInputRequest'
+/** All notification prefs default OFF (opt-in). */
+function loadFlag(key: string): boolean {
   try {
-    return localStorage.getItem(NOTIFY_KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
+  }
+}
+function saveFlag(key: string, v: boolean): void {
+  try {
+    localStorage.setItem(key, v ? '1' : '0')
+  } catch {
+    /* storage unavailable — keep in-memory only */
   }
 }
 
@@ -96,6 +106,14 @@ interface AppState {
   notifyOnDownload: boolean
   setNotifyOnDownload: (v: boolean) => void
 
+  /** Notify when a chat response finishes (poll a long generation). Persisted. */
+  notifyOnGenerationComplete: boolean
+  setNotifyOnGenerationComplete: (v: boolean) => void
+
+  /** Notify when Renegade needs input — e.g. a tool-call approval. Persisted. */
+  notifyOnInputRequest: boolean
+  setNotifyOnInputRequest: (v: boolean) => void
+
   /** Check for / download app updates automatically on launch. Persisted. */
   autoUpdate: boolean
   setAutoUpdate: (v: boolean) => void
@@ -154,15 +172,23 @@ export const useAppStore = create<AppState>((set) => ({
   setIntegrationsOpen: (integrationsOpen) => set({ integrationsOpen }),
   settingsOpen: false,
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  notifyOnDownload: loadNotify(),
+  notifyOnDownload: loadFlag(NOTIFY_KEY),
   setNotifyOnDownload: (notifyOnDownload) =>
     set(() => {
-      try {
-        localStorage.setItem(NOTIFY_KEY, notifyOnDownload ? '1' : '0')
-      } catch {
-        /* storage unavailable — keep in-memory only */
-      }
+      saveFlag(NOTIFY_KEY, notifyOnDownload)
       return { notifyOnDownload }
+    }),
+  notifyOnGenerationComplete: loadFlag(NOTIFY_GEN_KEY),
+  setNotifyOnGenerationComplete: (notifyOnGenerationComplete) =>
+    set(() => {
+      saveFlag(NOTIFY_GEN_KEY, notifyOnGenerationComplete)
+      return { notifyOnGenerationComplete }
+    }),
+  notifyOnInputRequest: loadFlag(NOTIFY_INPUT_KEY),
+  setNotifyOnInputRequest: (notifyOnInputRequest) =>
+    set(() => {
+      saveFlag(NOTIFY_INPUT_KEY, notifyOnInputRequest)
+      return { notifyOnInputRequest }
     }),
   autoUpdate: loadAutoUpdate(),
   setAutoUpdate: (autoUpdate) =>
